@@ -1,0 +1,23 @@
+{
+  "dataset": "mosei",
+  "seed": 1111,
+  "model": {
+    "audio_dim": 74,
+    "vision_dim": 35,
+    "bert": "pretrained/bert-base-uncased",
+    "positive_at_zero": true,
+    "neutral_weight": 0.6
+  },
+  "data": {
+    "path": "data/mosei/unaligned_50.pkl",
+    "initial_missing_high": 0.9,
+    "refresh_missing_high": 0.9
+  },
+  "training": {
+    "epochs": 20,
+    "lr_other": 0.0015,
+    "selection": "Loss",
+    "resume_interval": 0
+  },
+  "test_samples": 4659
+}

@@ -1,0 +1,5 @@
+# Install torch separately for your device (see README).
+transformers==4.30.0
+numpy==1.26.4
+scikit-learn==1.6.1
+safetensors>=0.4.3,<1

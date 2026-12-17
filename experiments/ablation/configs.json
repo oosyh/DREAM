@@ -1,0 +1,16 @@
+{
+  "aux_010": {"auxiliary_weight": 0.1},
+  "aux_040": {"auxiliary_weight": 0.4},
+  "intensity_025": {"intensity_weight": 0.25},
+  "intensity_100": {"intensity_weight": 1.0},
+  "no_assignment": {"use_assignment": false},
+  "no_lifting": {"use_lifting": false},
+  "no_q_prior": {"use_q_prior": false},
+  "no_regional_rank": {"use_regional_rank": false},
+  "scales_1": {"levels": 1},
+  "scales_2": {"levels": 2},
+  "scales_4": {"levels": 4},
+  "single_region": {"paired_regions": false},
+  "summary_only": {"local_enabled": false},
+  "uniform_local_compat": {"use_local_compatibility": false}
+}

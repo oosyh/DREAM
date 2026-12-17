@@ -1,0 +1,24 @@
+{
+  "dataset": "ch_sims",
+  "seed": 1111,
+  "model": {
+    "audio_dim": 33,
+    "vision_dim": 709,
+    "bert": "pretrained/bert-base-chinese",
+    "positive_at_zero": false,
+    "neutral_weight": 1,
+    "vision_rms_file": "assets/ch_sims_vision_rms.json"
+  },
+  "data": {
+    "path": "data/sims/unaligned_39.pkl",
+    "initial_missing_high": 0.9,
+    "refresh_missing_high": 0.9
+  },
+  "training": {
+    "epochs": 100,
+    "lr_other": 0.002,
+    "selection": "MAE",
+    "resume_interval": 1
+  },
+  "test_samples": 457
+}
