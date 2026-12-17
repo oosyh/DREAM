@@ -68,7 +68,6 @@ The training command checks one batch, trains the model, then tests `best.safete
 
 - Both models use FP32, batch size 32 and Adam. BERT starts with a base learning rate of 0.00001. Other layers use 0.002 on MOSI and CH-SIMS and 0.0015 on MOSEI.
 - Training runs for 100 epochs on MOSI and CH-SIMS and 20 on MOSEI. After epoch 1, the earliest minimum validation loss at 50% missingness selects a single checkpoint. The criterion is MSE-based loss for MOSI and MOSEI and MAE for CH-SIMS.
-- On MOSEI, DREAM adds a fixed **+0.05** offset chosen on validation data before scoring. The evaluator also reports uncalibrated results. DREAM-Lite uses raw scores on every dataset.
 - Missing text tokens become `[UNK]`. Missing audio and visual frames become zero vectors. The [metrics](src/metrics.py) use weighted F1 and Pearson correlation. Classification values in JSON are fractions.
 
 Run `python -m unittest discover -s tests -v` to check the implementation offline with synthetic inputs.
