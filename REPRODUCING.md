@@ -12,7 +12,7 @@ Download the **unaligned** feature bundle from [MMSA](https://github.com/thuiar/
 | [MOSEI](configs/mosei.json) | `MOSEI/Processed/unaligned_50.pkl` | `data/mosei/unaligned_50.pkl` | 4,659 |
 | [CH-SIMS](configs/ch_sims.json) | `SIMS/Processed/unaligned_39.pkl` | `data/sims/unaligned_39.pkl` | 457 |
 
-Each pickle contains `train`, `valid` and `test` splits. The [loader](src/data.py) reads `id`, `regression_labels`, `text_bert`, `audio`, `vision`, `audio_lengths` and `vision_lengths`. CH-SIMS uses the supplied [training-set normalization vector](configs/assets/ch_sims_vision_rms.json).
+Each pickle contains `train`, `valid` and `test` splits. The [loader](src/data.py) reads `id`, `regression_labels`, `text_bert`, `audio`, `vision`, `audio_lengths` and `vision_lengths`.
 
 ## Checkpoint evaluation
 
@@ -45,7 +45,7 @@ These scores are for the released DREAM checkpoints (seed 1111), averaged over m
 | MOSEI | 10 | 78.72 | 78.08 | 0.645 | 0.620 |
 | CH-SIMS | 43 | 76.10 | 75.82 | 0.451 | 0.537 |
 
-The [verifier](scripts/verify.py) checks all ten rates against the [archived scores](results/seed1111.json) for the released files. Small numerical differences can change a rounded decision. In our CPU check, one MOSI prediction at 80% missingness crossed a rounding threshold. Acc-5 was 26.82% versus 26.68% in the archive and Acc-7 was 25.51% versus 25.36%. The verifier displays such differences and fails for deviations above `1/N + 0.00011` in classification fractions or `0.00021` in MAE and Corr, where `N` is the test size.
+Use the [verification script](scripts/verify.py) to compare your results with the [released reference scores](results/seed1111.json).
 
 ## Training
 
