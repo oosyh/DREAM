@@ -7,7 +7,8 @@
     "filename": "DREAM-MOSI-s1111.safetensors",
     "bytes": 446582968,
     "sha256": "ca497bf9003b378908fd57afecc1047746402bd6b20e8d31c5187153863ea971",
-    "tensors": 453
+    "tensors": 453,
+    "url": "https://drive.google.com/file/d/1h3u9TwSVvUlUg8w533rvDor8TwNDoWa8/view?usp=sharing"
   },
   "mosei": {
     "dataset": "mosei",
@@ -17,7 +18,8 @@
     "filename": "DREAM-MOSEI-s1111.safetensors",
     "bytes": 446625976,
     "sha256": "a83aa5f0fe0c73c4b2720838602ca5705b1cc82c7aba32ca2401ef843e80875b",
-    "tensors": 453
+    "tensors": 453,
+    "url": "https://drive.google.com/file/d/1Mcpd9f_-jFWyDOpSXyD-hNSJQH3adtXK/view?usp=sharing"
   },
   "ch_sims": {
     "dataset": "ch_sims",
@@ -27,6 +29,7 @@
     "filename": "DREAM-CH-SIMS-s1111.safetensors",
     "bytes": 418094604,
     "sha256": "913172afeedccccad07958789fc0766366f42d6cd861d54022f78f0a18137502",
-    "tensors": 454
+    "tensors": 454,
+    "url": "https://drive.google.com/file/d/1REcDfEHwijsUKxmGmrStIwx5JiRv_0qI/view?usp=sharing"
   }
 }

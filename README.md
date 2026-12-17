@@ -51,17 +51,24 @@ You can also pass `--data-path /path/to/file.pkl`. The loader masks the input fe
 
 ## Checkpoints
 
-The download links will appear here after the Google Drive copies pass verification. Save each file under `weights/` with its original name.
+Download individual files below or open the [Google Drive folder](https://drive.google.com/drive/folders/1ARsOLpGLujCNA5h2R0pui4McoEycJvov). Save the files under `weights/` with their original names.
 
 Each file contains the complete DREAM model, including fine-tuned BERT. You only need the corresponding dataset to evaluate it. These are the original validation-selected **seed 1111** checkpoints, exported as Safetensors. The single-seed scores below are ten-rate averages from the archived runs. The main results above include two additional seeds.
 
 | Dataset | Checkpoint | Epoch | Size | Acc-2 ↑ | F1 ↑ | MAE ↓ | Corr ↑ |
 |:--|:--|--:|--:|--:|--:|--:|--:|
-| MOSI | `DREAM-MOSI-s1111.safetensors` | 43 | 446.6 MB | 74.48 | 74.34 | 1.005 | 0.560 |
-| MOSEI | `DREAM-MOSEI-s1111.safetensors` | 10 | 446.6 MB | 78.72 | 78.08 | 0.645 | 0.620 |
-| CH-SIMS | `DREAM-CH-SIMS-s1111.safetensors` | 43 | 418.1 MB | 76.10 | 75.82 | 0.451 | 0.537 |
+| MOSI | [DREAM-MOSI-s1111.safetensors](https://drive.google.com/file/d/1h3u9TwSVvUlUg8w533rvDor8TwNDoWa8/view?usp=sharing) | 43 | 446.6 MB | 74.48 | 74.34 | 1.005 | 0.560 |
+| MOSEI | [DREAM-MOSEI-s1111.safetensors](https://drive.google.com/file/d/1Mcpd9f_-jFWyDOpSXyD-hNSJQH3adtXK/view?usp=sharing) | 10 | 446.6 MB | 78.72 | 78.08 | 0.645 | 0.620 |
+| CH-SIMS | [DREAM-CH-SIMS-s1111.safetensors](https://drive.google.com/file/d/1REcDfEHwijsUKxmGmrStIwx5JiRv_0qI/view?usp=sharing) | 43 | 418.1 MB | 76.10 | 75.82 | 0.451 | 0.537 |
 
 The [manifest](checkpoints.json) records byte counts, tensor counts and SHA-256 hashes. Use `sha256` for the downloaded Safetensors file. The separate `source_sha256` identifies the original training checkpoint before export.
+
+For command-line downloads, install the optional [gdown](https://github.com/wkentaro/gdown) dependency. Replace `mosi` with `mosei`, `ch_sims` or `all` as needed.
+
+```bash
+python -m pip install gdown==5.2.0
+python scripts/download.py mosi
+```
 
 To verify a file downloaded by hand, run `python scripts/download.py mosi --verify-only`. This check is offline and never overwrites an existing file.
 
