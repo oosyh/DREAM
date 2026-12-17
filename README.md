@@ -1,110 +1,70 @@
-# DREAM · ICLR 2027
+<div align="center">
+
+# DREAM
 
 **[Beyond Summaries: Learning to Read Local Evidence for Incomplete Multimodal Sentiment Analysis](https://openreview.net/forum?id=xxeuDaxOaS)**
 
-Yuhao Shi, Shengjie Zhao, Hang Zhong, Yu Wang
+Yuhao Shi · Shengjie Zhao · Hang Zhong · Yu Wang
 
-[Project page](https://oosyh.github.io/DREAM/) · [Paper](https://openreview.net/pdf?id=xxeuDaxOaS) · [Checkpoints](#checkpoints) · [Quick evaluation](#quick-evaluation) · [Reproduction guide](REPRODUCING.md) · [Citation](#citation)
+**ICLR 2027**
 
-Two utterances can lose the same fraction of their words and retain very different evidence. Losing *not* in “not good” can change the prediction entirely. DREAM learns which local cues matter by measuring the change in task loss after erasing equally sized regions of an incomplete input. It uses these estimates to separate local detail from global summaries and to decide what information each modality should read from the others. Erasures are used only during training. Inference takes a single forward pass.
+[Paper](https://openreview.net/pdf?id=xxeuDaxOaS) · [Project page](https://oosyh.github.io/DREAM/) · [Checkpoints](#checkpoints) · [Reproduction guide](REPRODUCING.md) · [BibTeX](#citation)
 
-[![DREAM encodes three streams, learns multiscale local evidence and reads it across modalities.](docs/assets/framework.png)](https://oosyh.github.io/DREAM/#method)
+</div>
 
-## Main results
+DREAM predicts sentiment from incomplete text, audio and video. During training, it learns which local cues matter by comparing the loss after removing two equally sized regions. At inference, it uses those cues in a single forward pass.
 
-Each run averages ten missing rates from 0% to 90% in steps of 10 percentage points. We report the mean and sample standard deviation of those averages across seeds 1111, 1112 and 1113.
+![DREAM learns the value of local evidence and uses it to exchange information across modalities.](docs/assets/framework.png)
 
-| Dataset | Acc-2 ↑ | F1 ↑ | MAE ↓ | Corr ↑ |
-|:--|--:|--:|--:|--:|
-| MOSI | 73.37 ± 1.04 | 73.14 ± 1.04 | 1.018 ± 0.028 | 0.561 ± 0.020 |
-| MOSEI | 78.55 ± 0.16 | 77.69 ± 0.39 | 0.648 ± 0.007 | 0.609 ± 0.009 |
-| CH-SIMS | 77.94 ± 1.75 | 77.37 ± 1.39 | 0.442 ± 0.008 | 0.559 ± 0.021 |
+[Explore the results](https://oosyh.github.io/DREAM/#results) · [Try masking words](https://oosyh.github.io/DREAM/#examples)
 
-Acc-2 and F1 are percentages. For MOSI and MOSEI, these columns exclude neutral targets (Acc-2⁻ and F1⁻). The [interactive results](https://oosyh.github.io/DREAM/#results) include both neutral-label conventions, fine-grained metrics, per-rate variability and the single released seed. [Download the per-rate CSV](docs/assets/performance.csv).
+## Checkpoints
+
+Each [Google Drive checkpoint](https://drive.google.com/drive/folders/1ARsOLpGLujCNA5h2R0pui4McoEycJvov) includes the fine-tuned BERT encoder. The released models use seed 1111. The main paper reports averages over three seeds.
+
+| Dataset | Weights | Configuration | Input features |
+| :-- | :-- | :-- | :-- |
+| MOSI | [Safetensors · 447 MB](https://drive.google.com/file/d/1h3u9TwSVvUlUg8w533rvDor8TwNDoWa8/view?usp=sharing) | [mosi.json](configs/mosi.json) | `data/mosi/unaligned_50.pkl` |
+| MOSEI | [Safetensors · 447 MB](https://drive.google.com/file/d/1Mcpd9f_-jFWyDOpSXyD-hNSJQH3adtXK/view?usp=sharing) | [mosei.json](configs/mosei.json) | `data/mosei/unaligned_50.pkl` |
+| CH-SIMS | [Safetensors · 418 MB](https://drive.google.com/file/d/1REcDfEHwijsUKxmGmrStIwx5JiRv_0qI/view?usp=sharing) | [ch_sims.json](configs/ch_sims.json) | `data/sims/unaligned_39.pkl` |
 
 ## Setup
 
-Run commands from the repository root. The paper environment used Python 3.9.18, PyTorch 2.2.2 with CUDA 12.1, and Transformers 4.30.0. Use a fresh Python environment.
+Use a fresh Python 3.11 environment. These commands install PyTorch with CUDA 12.1.
 
 ```bash
 git clone https://github.com/oosyh/DREAM.git
 cd DREAM
-python -m venv .venv
-source .venv/bin/activate
 python -m pip install torch==2.2.2 --index-url https://download.pytorch.org/whl/cu121
 python -m pip install -r requirements.txt
 ```
 
-In PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. For CPU evaluation on Linux or Windows, replace `cu121` with `cpu` in the PyTorch installation command and add `--device cpu` to the evaluation command.
+Download the **unaligned** features from [MMSA](https://github.com/thuiar/MMSA#2-datasets) and place the file at the path above, or pass `--data-path`. Only load trusted pickle files.
 
-### Data
+## Quick evaluation
 
-Obtain the **unaligned, processed** feature file for your dataset from the [MMSA dataset instructions](https://github.com/thuiar/MMSA#2-datasets). Check its published SHA-256 before opening it. The loader reads pickle files, so use only trusted sources.
-
-| Dataset | File in the MMSA package | Default local path | Test size |
-|:--|:--|:--|--:|
-| MOSI | `MOSI/Processed/unaligned_50.pkl` | `data/mosi/unaligned_50.pkl` | 686 |
-| MOSEI | `MOSEI/Processed/unaligned_50.pkl` | `data/mosei/unaligned_50.pkl` | 4,659 |
-| CH-SIMS | `SIMS/Processed/unaligned_39.pkl` | `data/sims/unaligned_39.pkl` | 457 |
-
-You can also pass `--data-path /path/to/file.pkl`. The loader masks the input features at runtime. Keep the original split order, sequence lengths and padding. No raw video processing or separate tokenizer is needed.
-
-## Checkpoints
-
-Download individual files below or open the [Google Drive folder](https://drive.google.com/drive/folders/1ARsOLpGLujCNA5h2R0pui4McoEycJvov). Save the files under `weights/` with their original names.
-
-Each file contains the complete DREAM model, including fine-tuned BERT. You only need the corresponding dataset to evaluate it. These are the original validation-selected **seed 1111** checkpoints, exported as Safetensors. The single-seed scores below are ten-rate averages from the archived runs. The main results above include two additional seeds.
-
-| Dataset | Checkpoint | Epoch | Size | Acc-2 ↑ | F1 ↑ | MAE ↓ | Corr ↑ |
-|:--|:--|--:|--:|--:|--:|--:|--:|
-| MOSI | [DREAM-MOSI-s1111.safetensors](https://drive.google.com/file/d/1h3u9TwSVvUlUg8w533rvDor8TwNDoWa8/view?usp=sharing) | 43 | 446.6 MB | 74.48 | 74.34 | 1.005 | 0.560 |
-| MOSEI | [DREAM-MOSEI-s1111.safetensors](https://drive.google.com/file/d/1Mcpd9f_-jFWyDOpSXyD-hNSJQH3adtXK/view?usp=sharing) | 10 | 446.6 MB | 78.72 | 78.08 | 0.645 | 0.620 |
-| CH-SIMS | [DREAM-CH-SIMS-s1111.safetensors](https://drive.google.com/file/d/1REcDfEHwijsUKxmGmrStIwx5JiRv_0qI/view?usp=sharing) | 43 | 418.1 MB | 76.10 | 75.82 | 0.451 | 0.537 |
-
-The [manifest](checkpoints.json) records byte counts, tensor counts and SHA-256 hashes. Use `sha256` for the downloaded Safetensors file. The separate `source_sha256` identifies the original training checkpoint before export.
-
-For command-line downloads, install the optional [gdown](https://github.com/wkentaro/gdown) dependency. Replace `mosi` with `mosei`, `ch_sims` or `all` as needed.
+The example below downloads the MOSI checkpoint into `weights/` and evaluates it at ten missing rates.
 
 ```bash
 python -m pip install gdown==5.2.0
 python scripts/download.py mosi
+python run.py --phase evaluate --config configs/mosi.json \
+  --checkpoint weights/DREAM-MOSI-s1111.safetensors --run-dir runs/mosi-1111
 ```
 
-To verify a file downloaded by hand, run `python scripts/download.py mosi --verify-only`. This check is offline and never overwrites an existing file.
+Scores for each missing rate and their mean are saved in `runs/mosi-1111/summary.json`. For CPU evaluation, replace `cu121` with `cpu` during setup and add `--device cpu` to the last command.
 
-## Quick evaluation
+[Commands for all datasets and reference scores](REPRODUCING.md#checkpoint-evaluation)
 
-Each command uses a fresh output directory. Run only the command for the dataset you downloaded.
+## Training
 
-```bash
-python run.py --phase evaluate --config configs/mosi.json --checkpoint weights/DREAM-MOSI-s1111.safetensors --run-dir runs/mosi-1111
-python run.py --phase evaluate --config configs/mosei.json --checkpoint weights/DREAM-MOSEI-s1111.safetensors --run-dir runs/mosei-1111
-python run.py --phase evaluate --config configs/ch_sims.json --checkpoint weights/DREAM-CH-SIMS-s1111.safetensors --run-dir runs/ch_sims-1111
-```
-
-The evaluator writes per-rate scores and their mean to `summary.json`. For a quick smoke test, append `--rates 0.0 0.5 0.9` and use a separate output directory. For MOSEI, the evaluator adds the frozen validation-selected offset **+0.05** before scoring and also saves uncalibrated scores. Do not add it again.
-
-Check a full ten-rate run against the [seed 1111 reference](results/seed1111.json).
-
-```bash
-python scripts/verify.py runs/mosi-1111/summary.json
-```
-
-See the [evaluation conventions and numerical tolerance](REPRODUCING.md#numerical-verification) for differences at rounding boundaries.
-
-## Training and ablations
-
-Training requires the original pretrained BERT directories. Follow the [training setup](REPRODUCING.md#training-setup) first. Then run one dataset at a time.
+After [setting up the pretrained encoder](REPRODUCING.md#training-setup), run the three-seed experiment for your dataset.
 
 ```bash
 python scripts/reproduce.py mosi
-python scripts/reproduce.py mosei
-python scripts/reproduce.py ch_sims
 ```
 
-Each command runs a preflight check, training and evaluation for all three seeds, then writes `runs/<dataset>/main/aggregate.json`. Add `--dry-run` to inspect the commands without loading any data. For a component control, use `python scripts/reproduce.py mosi --variant no_assignment`. See [all available variants](experiments/ablation/configs.json) and the [protocol](REPRODUCING.md).
-
-This repository implements the main DREAM models and selected ablations. The [project page](https://oosyh.github.io/DREAM/#benchmarks) also reports the paper’s additional ASR, raw-signal and DREAM-Lite experiments. Those variants have separate experimental settings and are outside this checkpoint release.
+Use `mosei` or `ch_sims` for the other datasets. See the [reproduction guide](REPRODUCING.md) for single-seed training, evaluation settings and ablations.
 
 ## Citation
 
@@ -118,6 +78,6 @@ This repository implements the main DREAM models and selected ablations. The [pr
 }
 ```
 
-## License and acknowledgments
+## Acknowledgments and license
 
-The original code is available under the [MIT license](LICENSE). We thank the authors of [MMSA](https://github.com/thuiar/MMSA) and [MIDAS](https://github.com/ultramarineX/MIDAS) for the benchmark features and evaluation protocol. See [NOTICE.md](NOTICE.md) for model, data, figure and font attribution.
+We thank [MMSA](https://github.com/thuiar/MMSA) for the benchmark features and [MIDAS](https://github.com/ultramarineX/MIDAS) for the evaluation protocol. DREAM code is released under the [MIT license](LICENSE). See [NOTICE.md](NOTICE.md) for third-party licenses and attribution.

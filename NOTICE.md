@@ -14,7 +14,7 @@ The BERT weights are distributed under the [Apache License 2.0](licenses/Apache-
 
 The feature files, full transcripts, labels and raw recordings for MOSI, MOSEI and CH-SIMS are distributed separately by their respective providers. Follow the access and usage terms of each dataset. [MMSA](https://github.com/thuiar/MMSA#2-datasets) documents the feature packages and checksums.
 
-The architecture diagram, short examples, benchmark results and ablation comparisons on the [project page](https://oosyh.github.io/DREAM/) accompany the [DREAM paper](https://openreview.net/forum?id=xxeuDaxOaS). The paper gives the original citations for the datasets and comparison methods. The software license does not grant rights over third-party datasets or paper illustrations. Decorative waveforms on the project page are illustrative. The performance charts and evidence scores use experimental results.
+The diagram in the [README](README.md) and the short examples and benchmark results on the [project page](https://oosyh.github.io/DREAM/) accompany the [DREAM paper](https://openreview.net/forum?id=xxeuDaxOaS). The paper gives the original citations for the datasets and comparison methods. The software license does not grant rights over third-party datasets or paper illustrations. Decorative waveforms on the project page are illustrative. The interactive examples use predictions from the released MOSI model for three excerpts discussed in the paper. The audio and vision bars show relative evidence scores at the finest scale. No raw audio, video or feature vectors are included.
 
 ## Typefaces
 

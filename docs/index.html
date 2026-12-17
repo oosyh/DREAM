@@ -6,7 +6,7 @@
     <title>Beyond Summaries · DREAM · ICLR 2027</title>
     <meta
       name="description"
-      content="Explore DREAM, a method for incomplete multimodal sentiment analysis. Compare missing rates, inspect local evidence and reproduce the ICLR 2027 results."
+      content="Explore DREAM at ICLR 2027. See how DREAM handles missing inputs, download trained models and try three interactive examples."
     />
     <meta property="og:title" content="Beyond Summaries — DREAM at ICLR 2027" />
     <meta
@@ -27,39 +27,45 @@
       <symbol id="pulse" viewBox="0 0 50 26"><path d="M1 14h16l5-13 7 24 4-11h16" /></symbol>
       <symbol id="paper" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5zM14 2v6h6M9 12h7M9 16h7" /></symbol>
       <symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18" /></symbol>
-      <symbol id="models-icon" viewBox="0 0 24 24">
-        <ellipse cx="12" cy="5" rx="8" ry="3" />
-        <path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0" />
-      </symbol>
+
       <symbol id="launch" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
       <symbol id="copy" viewBox="0 0 24 24">
         <rect x="8" y="8" width="13" height="13" rx="2" />
         <path d="M16 5V3H3v13h2" />
       </symbol>
       <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v14m-6-6 6 6 6-6M3 17v4h18v-4" /></symbol>
+
+      <symbol id="again" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7" /></symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path d="M6 3.8 20 12 6 20.2z" fill="currentColor" stroke-width="1" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24">
+        <path d="M8 5v14M16 5v14" stroke-width="4" stroke-linecap="butt" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></symbol>
       <symbol id="zoom" viewBox="0 0 24 24">
         <circle cx="10" cy="10" r="7" />
         <path d="m15 15 6 6M7 10h6m-3-3v6" />
       </symbol>
     </svg>
-    <a href="#results" class="skip">Skip to the results</a>
+    <a href="#results" class="skip">Skip to results</a>
     <header>
       <div class="bar">
-        <a class="brand" href="#top"
+        <a class="brand" href="#top" aria-label="DREAM home"
           ><svg aria-hidden="true"><use href="#pulse" /></svg>DREAM</a
         >
-        <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
-        <nav id="nav" aria-label="Main">
-          <a href="#results">Results</a><a href="#method">Method</a><a href="#examples">Examples</a>
-          <a href="#models">Models</a><a href="#citation">Citation</a>
-          <a href="https://github.com/oosyh/DREAM"
-            >GitHub <svg aria-hidden="true"><use href="#launch" /></svg
-          ></a>
+        <nav aria-label="Project">
+          <a href="#results">Results</a>
+          <a href="#models">Models</a>
+          <a href="#examples">Examples</a>
         </nav>
+        <a class="repo" href="https://github.com/oosyh/DREAM"
+          >GitHub <svg aria-hidden="true"><use href="#launch" /></svg
+        ></a>
       </div>
     </header>
     <main id="top">
-      <section class="hero" aria-labelledby="title">
+      <div class="hero">
         <div class="wave left"></div>
         <div class="wave right"></div>
         <div class="hero-inner">
@@ -74,210 +80,197 @@
           <div class="authors">
             <span>Yuhao Shi</span><span>Shengjie Zhao</span><span>Hang Zhong</span><span>Yu Wang</span>
           </div>
-          <p class="summary">
-            DREAM learns which local cues matter by measuring how removing them changes sentiment
-            predictions.
-          </p>
           <div class="actions">
             <a class="btn primary" href="https://openreview.net/pdf?id=xxeuDaxOaS"
               ><svg aria-hidden="true"><use href="#paper" /></svg>Paper</a
             >
-            <a class="btn" href="https://github.com/oosyh/DREAM"
-              ><svg aria-hidden="true"><use href="#code" /></svg>Code</a
+            <a class="btn" href="#examples"
+              ><svg aria-hidden="true"><use href="#play" /></svg>Try it</a
             >
-            <a class="btn" href="#models"
-              ><svg aria-hidden="true"><use href="#models-icon" /></svg>Checkpoints</a
-            >
-            <a class="btn" href="#citation"
-              ><svg aria-hidden="true"><use href="#paper" /></svg>BibTeX</a
-            >
-          </div>
-        </div>
-      </section>
-      <noscript
-        ><p class="wrap">
-          Interactive examples require JavaScript. View the
-          <a href="assets/performance.csv">results CSV</a> and
-          <a href="https://github.com/oosyh/DREAM">code and models</a>.
-        </p></noscript
-      >
-      <section id="results" class="wrap chapter">
-        <div class="kicker">01 / Performance</div>
-        <div class="section-title">
-          <h2>Sentiment under missing inputs</h2>
-          <div class="switch" id="dataset" role="group" aria-label="Dataset"></div>
-        </div>
-        <figure class="plot">
-          <div class="plot-toolbar">
-            <label class="select"
-              ><span class="sr-only">Performance metric</span
-              ><select id="metric"></select
-            ></label>
-            <div class="legend">
-              <span><b></b>Three-seed mean</span><span><b class="gray"></b>Seed 1111</span
-              ><span><i></i>±1 SD</span>
-            </div>
-          </div>
-          <div class="chart" id="chart">
-            <svg id="lines" aria-hidden="true"></svg>
-            <div id="tip" hidden></div>
-            <input id="cursor" aria-label="Missing rate" type="range" min="0" max="9" value="5" step="1" />
-          </div>
-          <div class="axis-caption">Missing rate (%)</div>
-          <div class="readout" id="readout"></div>
-          <figcaption>
-            <span id="plot-note"></span> Select a metric, then hover, tap or use the arrow keys to inspect a
-            rate. The band shows sample SD across seeds 1111–1113.
-          </figcaption>
-        </figure>
-        <div class="footline">
-          <button type="button" class="link" id="show-grid" aria-expanded="false" aria-controls="grid">
-            Show exact values
-          </button>
-          <a href="./assets/performance.csv" download
-            ><svg aria-hidden="true"><use href="#download" /></svg>Download all rates (CSV)</a
-          >
-        </div>
-        <div id="grid" hidden></div>
-      </section>
-
-      <section id="method" class="wrap chapter">
-        <div class="kicker">02 / Method</div>
-        <div class="section-title">
-          <h2>Which evidence matters?</h2>
-          <a class="text-link" href="https://openreview.net/forum?id=xxeuDaxOaS"
-            >OpenReview <svg aria-hidden="true"><use href="#launch" /></svg
-          ></a>
-        </div>
-        <p class="lead">
-          Removing a decisive phrase can reverse a prediction. Losing the same number of ordinary words may
-          change very little. DREAM uses that difference as supervision during training.
-        </p>
-        <button id="enlarge" aria-label="Enlarge the DREAM architecture diagram">
-          <img
-            loading="lazy"
-            width="2700"
-            height="1501"
-            src="assets/framework.png"
-            alt="DREAM encodes vision, audio and text, separates multiscale details from global summaries, then selects local evidence for each recipient modality."
-          />
-          <span
-            ><svg aria-hidden="true"><use href="#zoom" /></svg> Enlarge</span
-          >
-        </button>
-        <dialog id="figure" aria-label="DREAM architecture">
-          <div class="figure-toolbar">
-            <strong>DREAM architecture</strong><button id="zoomButton">Zoom in</button
-            ><button id="close">Close</button>
-          </div>
-          <div class="figure-view">
-            <img src="assets/framework.png" alt="DREAM architecture, Figure 2 of the paper" />
-          </div>
-        </dialog>
-        <div class="steps">
-          <article>
-            <h3>Measure local damage</h3>
-            <p>
-              Erase two regions of equal size from the same incomplete input. Match the number of newly
-              erased positions, keep the other streams fixed and compare the resulting changes in task risk.
-            </p>
-          </article>
-          <article>
-            <h3>Separate details from summaries</h3>
-            <p>
-              Risk changes supervise how DREAM ranks regions. The model learns to keep high-impact details
-              in the local representation while maintaining a stable global summary.
-            </p>
-          </article>
-          <article>
-            <h3>Read across modalities</h3>
-            <p>
-              Each recipient weighs the source’s local details against its summary. A null option lets it
-              skip an unhelpful source. Inference needs only one forward pass.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <section id="examples" class="wrap chapter">
-        <div class="kicker">03 / Examples</div>
-        <div class="section-title">
-          <h2>What survives the mask?</h2>
-          <div class="switch" id="case-menu" role="group" aria-label="MOSI example"></div>
-        </div>
-        <p class="lead">
-          Explore three MOSI utterances from the paper. Each uses the same 50% masking probability. The
-          words and frames that survive vary by clip.
-        </p>
-        <div class="case-layout">
-          <div>
-            <div class="switch mini" id="missing" role="group" aria-label="Input condition"></div>
-            <div id="words"></div>
-            <p id="explainer"></p>
-            <div id="traces"></div>
-          </div>
-          <div id="predictions" aria-live="polite"></div>
-        </div>
-        <p class="note">
-          Scores come from the seed 1111 MOSI model at its finest scale. Blue underlines mark the
-          highest-scoring visible text token or ties. The audio and vision bars show the highest observed
-          score in each of 16 temporal bins. A gap means no frame was observed in that bin. Scores describe
-          model behavior and need not agree with human word-level judgments.
-        </p>
-      </section>
-
-      <section id="benchmarks" class="wrap chapter">
-        <div class="kicker">04 / Benchmarks</div>
-        <div class="section-title"><h2>Results by evaluation setting</h2></div>
-        <div id="bench-menu" class="switch" role="group" aria-label="Experiment"></div>
-        <div id="bench-context"></div>
-        <div id="bench-table"></div>
-        <p class="note" id="bench-note"></p>
-      </section>
-
-      <section id="models" class="wrap chapter">
-        <div class="kicker">05 / Models</div>
-        <div class="section-title">
-          <h2>Model checkpoints</h2>
-          <a class="text-link" href="https://github.com/oosyh/DREAM#quick-evaluation"
-            >Evaluation guide <svg aria-hidden="true"><use href="#launch" /></svg
-          ></a>
-        </div>
-        <p class="lead">
-          Each file contains the full model for seed 1111, including fine-tuned BERT. Select a dataset below
-          or <a href="https://drive.google.com/drive/folders/1ARsOLpGLujCNA5h2R0pui4McoEycJvov">open all three in Google Drive</a>.
-          The paper reports averages across three seeds.
-        </p>
-        <div id="downloads"></div>
-        <p class="note">
-          Check the file’s SHA-256 against the
-          <a href="https://github.com/oosyh/DREAM/blob/main/checkpoints.json">release manifest</a>. The
-          evaluator applies the frozen +0.05 offset on MOSEI.
-        </p>
-      </section>
-
-      <section id="citation" class="wrap chapter">
-        <div class="kicker">06 / Citation</div>
-        <div class="section-title">
-          <h2>Cite this work</h2>
-          <div class="cite-actions">
-            <a href="assets/dream.bib" download
-              >BibTeX file <svg aria-hidden="true"><use href="#download" /></svg
-            ></a>
-            <button class="btn" id="copy-bib">
-              <svg aria-hidden="true"><use href="#copy" /></svg><span aria-live="polite">Copy BibTeX</span>
+            <button class="btn" id="cite">
+              <svg aria-hidden="true"><use href="#code" /></svg>BibTeX
             </button>
           </div>
         </div>
-        <pre><code id="bib">@inproceedings{shi2027beyond,
+      </div>
+      <noscript
+        ><p class="wrap">
+          Enable JavaScript to explore the charts and examples. You can also
+          <a href="assets/performance.csv" download>download the results</a> or
+          <a href="https://drive.google.com/drive/folders/1ARsOLpGLujCNA5h2R0pui4McoEycJvov"
+            >get the models</a
+          >.
+        </p></noscript
+      >
+
+      <section id="results" class="wrap chapter" aria-labelledby="results-title">
+        <div class="toolbar">
+          <h2 class="kicker" id="results-title">01 / Results</h2>
+          <div class="markers" aria-label="Chart legend"><span>MIDAS</span><span>DREAM</span></div>
+        </div>
+        <div class="highlights">
+          <figure>
+            <h3>Main results</h3>
+            <figcaption>
+              With missing inputs, DREAM improves mean F1 by up to <strong>5.05 points</strong>.
+            </figcaption>
+            <svg id="main-plot" role="img" aria-label="Mean F1 across ten missing rates"></svg>
+          </figure>
+          <figure>
+            <h3>DREAM-Lite</h3>
+            <figcaption>
+              DREAM-Lite cuts latency by <strong>38–41%</strong> and improves F1 on all three datasets.
+            </figcaption>
+            <svg id="lite-plot" role="img" aria-label="Inference latency on the three datasets"></svg>
+          </figure>
+          <figure>
+            <h3>Raw-signal noise</h3>
+            <figcaption>
+              DREAM retains <strong>74.03% F1</strong> on CH-SIMS with 70% of each input corrupted.
+            </figcaption>
+            <svg
+              id="raw-plot"
+              role="img"
+              aria-label="CH-SIMS F1 after video blackouts, audio noise and transcript deletions"
+            ></svg>
+          </figure>
+        </div>
+      </section>
+      <section id="models" class="wrap chapter" aria-labelledby="models-title">
+        <div class="kicker">02 / Models</div>
+        <div class="heading">
+          <h2 id="models-title">Model checkpoints</h2>
+          <button class="link" id="show-diagram">
+            Model diagram <svg aria-hidden="true"><use href="#zoom" /></svg>
+          </button>
+        </div>
+
+        <div id="downloads"></div>
+      </section>
+
+      <section id="examples" class="wrap chapter" aria-labelledby="examples-title">
+        <div class="kicker">03 / Examples</div>
+        <div class="heading">
+          <h2 id="examples-title">What changes when a word disappears?</h2>
+          <div class="segmented" id="cases" role="group" aria-label="MOSI example">
+            <button aria-pressed="true">Sleeping</button><button aria-pressed="false">A good story</button
+            ><button aria-pressed="false">Funny parts</button>
+          </div>
+        </div>
+        <p class="intro"><button class="hint" id="hint">Hide “sitting”</button> or press play.</p>
+        <div class="pane demo-pane">
+          <div class="inputs">
+            <div class="toolbar">
+              <h3>Transcript</h3>
+              <span id="custom" hidden>Edited text</span>
+              <button
+                class="link"
+                id="reset"
+                title="Restore the complete input"
+                aria-label="Reset to complete input"
+              >
+                Reset <svg aria-hidden="true"><use href="#again" /></svg>
+              </button>
+            </div>
+            <div
+              id="transcript"
+              role="group"
+              aria-label="Visible words"
+              aria-describedby="demo-guide"
+            ></div>
+          </div>
+          <div class="stream">
+            <div class="signal">
+              <strong>Audio</strong>
+              <div role="img" id="audio" class="frames"></div>
+            </div>
+            <div class="signal">
+              <strong>Vision</strong>
+              <div role="img" id="vision" class="frames"></div>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="sweep" aria-label="Play missing rates">
+              <svg aria-hidden="true"><use href="#play" /></svg>
+            </button>
+            <label for="rate" id="rate-label">Missing rate</label>
+            <div class="slider">
+              <input
+                id="rate"
+                type="range"
+                min="0"
+                max="9"
+                value="1"
+                step="1"
+                aria-describedby="demo-guide"
+              />
+              <div class="ticks" id="ticks" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="prediction">
+            <h3>DREAM prediction</h3>
+            <div class="readout" aria-live="polite" aria-atomic="true">
+              <span id="score"></span><span id="polarity"></span>
+            </div>
+            <div class="axis" aria-hidden="true">
+              <div class="rule"></div>
+              <span id="human-pin"></span><span id="full-pin"></span><span id="pin"></span>
+            </div>
+            <div class="keys">
+              <div><i class="human"></i>Human rating <span id="human"></span></div>
+              <div><i class="full"></i>Complete input <span id="original"></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="footnote">
+          <span>MOSI · Precomputed predictions</span><a href="#top">Back to top ↑</a>
+        </div>
+        <p id="demo-guide" class="sr-only">
+          Choose any word to hide or restore it. The slider sets the probability of masking each word and
+          frame. Selecting a rate restores its preset words. Click a word to change the text alone. Bar
+          heights show the value of audio and video frames. Gray bars mark missing frames.
+        </p>
+      </section>
+    </main>
+    <dialog id="bib-dialog" aria-labelledby="bib-title">
+      <div class="toolbar">
+        <h3 id="bib-title">Cite DREAM</h3>
+        <button class="dismiss" aria-label="Close">
+          <svg aria-hidden="true"><use href="#close" /></svg>
+        </button>
+      </div>
+      <pre><code id="bib">@inproceedings{shi2027beyond,
   title     = {Beyond Summaries: Learning to Read Local Evidence for Incomplete Multimodal Sentiment Analysis},
   author    = {Shi, Yuhao and Zhao, Shengjie and Zhong, Hang and Wang, Yu},
   booktitle = {The Fifteenth International Conference on Learning Representations},
   year      = {2027},
   url       = {https://openreview.net/forum?id=xxeuDaxOaS}
 }</code></pre>
-      </section>
-    </main>
-    <footer class="wrap"><span>DREAM &nbsp;·&nbsp; ICLR 2027</span><a href="#top">Back to top ↑</a></footer>
+      <div class="cite-actions">
+        <button class="btn primary" id="copy-bib">
+          <svg aria-hidden="true"><use href="#copy" /></svg><span aria-live="polite">Copy BibTeX</span>
+        </button>
+        <a href="assets/dream.bib" download
+          >Download .bib <svg aria-hidden="true"><use href="#download" /></svg
+        ></a>
+      </div>
+    </dialog>
+    <dialog class="wide" id="diagram-dialog" aria-labelledby="diagram-title">
+      <div class="toolbar">
+        <h3 id="diagram-title">DREAM architecture</h3>
+        <button class="dismiss" aria-label="Close">
+          <svg aria-hidden="true"><use href="#close" /></svg>
+        </button>
+      </div>
+      <a href="assets/framework.png"
+        ><img
+          loading="lazy"
+          src="assets/framework.png"
+          alt="DREAM learns local evidence values from matched erasures and combines evidence across text, audio and vision."
+      /></a>
+      <a href="assets/framework.png"
+        >Full resolution <svg aria-hidden="true"><use href="#launch" /></svg
+      ></a>
+    </dialog>
   </body>
 </html>

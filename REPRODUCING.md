@@ -8,6 +8,8 @@ Start with [installation and dataset access](README.md#setup). The repository su
 | Evaluate a paper checkpoint | Processed features and one released Safetensors file | [Quick evaluation](README.md#quick-evaluation) |
 | Retrain all three seeds | Processed features and a local pretrained BERT model | `python scripts/reproduce.py mosi` |
 
+The original experiments used Python 3.9.18, PyTorch 2.2.2 with CUDA 12.1, and Transformers 4.30.0. The release includes the main DREAM model and the [component controls](#component-controls). The DREAM-Lite and raw-signal comparisons on the [project page](https://oosyh.github.io/DREAM/#results) report separate experiments. The released checkpoints all use the full model.
+
 ## Feature format
 
 Use the original unaligned feature bundles from [MMSA](https://github.com/thuiar/MMSA#2-datasets). Keep each split in its supplied order. Mask generation depends on that order. The default layout is
@@ -26,6 +28,14 @@ weights/
   DREAM-CH-SIMS-s1111.safetensors
 ```
 
+Check the feature archives against the checksums published by MMSA. Use the following entries in the processed packages.
+
+| Dataset | File in the MMSA package | Default local path | Test size |
+|:--|:--|:--|--:|
+| MOSI | `MOSI/Processed/unaligned_50.pkl` | `data/mosi/unaligned_50.pkl` | 686 |
+| MOSEI | `MOSEI/Processed/unaligned_50.pkl` | `data/mosei/unaligned_50.pkl` | 4,659 |
+| CH-SIMS | `SIMS/Processed/unaligned_39.pkl` | `data/sims/unaligned_39.pkl` | 457 |
+
 Each pickle holds `train`, `valid` and `test` dictionaries. Standalone evaluation uses the test split. The loader reads `id`, `regression_labels`, `text_bert`, `audio`, `vision`, `audio_lengths` and `vision_lengths`. Text has shape `[N, 3, tokens]` with token IDs, attention mask and token types. Audio and vision each have shape `[N, frames, channels]` and keep their own time axes.
 
 | Configuration | Audio channels | Visual channels | Epochs | Learning rate outside BERT | Selection criterion |
@@ -35,6 +45,45 @@ Each pickle holds `train`, `valid` and `test` dictionaries. Standalone evaluatio
 | [CH-SIMS](configs/ch_sims.json) | 33 | 709 | 100 | 0.002 | Validation MAE |
 
 The CH-SIMS model uses a [fixed visual normalization vector](configs/assets/ch_sims_vision_rms.json) computed on the training split. The loader converts features to FP32, replaces negative infinity in audio with zero, and preserves the original padding masks. Missing text tokens become `[UNK]`. Audio and visual frames that are missing become zero vectors. No additional alignment or feature standardization is required.
+
+## Checkpoint evaluation
+
+The released models are the original validation-selected seed 1111 checkpoints. These scores average all ten missing rates for that seed. Acc-2 and F1 are percentages and exclude neutral targets for MOSI and MOSEI. See [metrics](#metrics) for the scoring conventions.
+
+| Dataset | Checkpoint | Epoch | Size | Acc-2 ↑ | F1 ↑ | MAE ↓ | Corr ↑ |
+|:--|:--|--:|--:|--:|--:|--:|--:|
+| MOSI | [DREAM-MOSI-s1111.safetensors](https://drive.google.com/file/d/1h3u9TwSVvUlUg8w533rvDor8TwNDoWa8/view?usp=sharing) | 43 | 446.6 MB | 74.48 | 74.34 | 1.005 | 0.560 |
+| MOSEI | [DREAM-MOSEI-s1111.safetensors](https://drive.google.com/file/d/1Mcpd9f_-jFWyDOpSXyD-hNSJQH3adtXK/view?usp=sharing) | 10 | 446.6 MB | 78.72 | 78.08 | 0.645 | 0.620 |
+| CH-SIMS | [DREAM-CH-SIMS-s1111.safetensors](https://drive.google.com/file/d/1REcDfEHwijsUKxmGmrStIwx5JiRv_0qI/view?usp=sharing) | 43 | 418.1 MB | 76.10 | 75.82 | 0.451 | 0.537 |
+
+The [manifest](checkpoints.json) records byte counts, tensor counts and SHA-256 hashes. Use `sha256` for the downloaded Safetensors file. The separate `source_sha256` identifies the original training checkpoint before export.
+
+For command-line downloads, install the optional [gdown](https://github.com/wkentaro/gdown) dependency. Replace `mosi` with `mosei`, `ch_sims` or `all` as needed.
+
+```bash
+python -m pip install gdown==5.2.0
+python scripts/download.py mosi
+```
+
+To verify a file downloaded by hand, run `python scripts/download.py mosi --verify-only`. This check is offline and never overwrites an existing file.
+
+For manual downloads, retain the original filenames under `weights/`. Each evaluation uses a fresh run directory.
+
+```bash
+python run.py --phase evaluate --config configs/mosi.json --checkpoint weights/DREAM-MOSI-s1111.safetensors --run-dir runs/mosi-1111
+python run.py --phase evaluate --config configs/mosei.json --checkpoint weights/DREAM-MOSEI-s1111.safetensors --run-dir runs/mosei-1111
+python run.py --phase evaluate --config configs/ch_sims.json --checkpoint weights/DREAM-CH-SIMS-s1111.safetensors --run-dir runs/ch_sims-1111
+```
+
+The evaluator writes per-rate scores and their mean to `summary.json`. For a quick smoke test, append `--rates 0.0 0.5 0.9` and use a separate output directory. For MOSEI, the evaluator adds the frozen validation-selected offset **+0.05** before scoring and also saves uncalibrated scores. Do not add it again.
+
+Check a full ten-rate run against the [seed 1111 reference](results/seed1111.json).
+
+```bash
+python scripts/verify.py runs/mosi-1111/summary.json
+```
+
+See [numerical verification](#numerical-verification) for tolerances and example differences across platforms.
 
 ## Training setup
 
@@ -91,6 +140,12 @@ Run `python scripts/check_calibration.py` to replay this decision from the [nine
 Run `python scripts/verify.py runs/mosi-1111/summary.json` after a complete evaluation. The verifier checks the file identity, epoch, offset, test count and all rates. It reports drift above 0.000001. It flags any MAE or Corr deviation over 0.00021, or a classification deviation over `1/N + 0.00011` in fractional units, where `N` is the test split size. This is a practical check for small platform differences. Exact agreement can depend on numerical kernels and threshold rounding.
 
 In a CPU evaluation, a single MOSI prediction at 80% missingness crossed the rounding boundary at 0.5. The archived Acc-5 and Acc-7 were 26.68% and 25.36%. The CPU evaluation gave 26.82% and 25.51%. This affected only these two scores at that rate. The published reference remains unchanged.
+
+## Project figures
+
+The [project page](https://oosyh.github.io/DREAM/) compares DREAM and MIDAS. The first chart uses mean F1 across all ten missing rates. The second reports latency per batch of 32 on an RTX 3090. The third uses CH-SIMS with video blackouts, white noise and contiguous text deletion before feature extraction. The [paper](https://openreview.net/pdf?id=xxeuDaxOaS) gives the full comparisons.
+
+The interactive examples use the released MOSI checkpoint. A slider position selects one of the ten test masks. Toggling a word changes that token alone while keeping the audio and video fixed. The demo looks up a precomputed prediction for the resulting combination. Audio and vision bars show the model's finest-scale evidence scores, with missing frames in gray.
 
 ## Component controls
 
