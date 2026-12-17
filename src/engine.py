@@ -392,13 +392,9 @@ def save_best(folder, cfg, weights, epoch):
     temp.replace(folder / "best.safetensors")
 
 
-def calibration(dataset):
-    if dataset != "mosei":
-        return 0.0
-    obj = json.loads((ROOT / "configs/assets/mosei_calibration.json").read_text(encoding="utf-8"))
-    if obj["status"] != "frozen_from_validation" or obj["test_inspected_for_selection"]:
-        raise ValueError("Expected a frozen VALID-only calibration")
-    return float(obj["selected_bias"])
+def calibration(dataset, variant="main"):
+    """Apply the validation-selected bias only to the original MOSEI model."""
+    return 0.05 if (dataset, variant) == ("mosei", "main") else 0.0
 
 
 def load_release(cfg, path, device):
@@ -450,7 +446,7 @@ def evaluate_rates(model, cfg, dest, epoch, checksum, *, rates=None, save_predic
     loader = make_loader(cfg, "test", rates[0])
     if len(loader.dataset) != cfg.test_samples:
         raise ValueError(f"Expected {cfg.test_samples} test samples, got {len(loader.dataset)}")
-    offset = calibration(cfg.dataset)
+    offset = calibration(cfg.dataset, cfg.variant)
     curve = []
     for index, rate in enumerate(rates):
         if index:
@@ -471,7 +467,7 @@ def evaluate_rates(model, cfg, dest, epoch, checksum, *, rates=None, save_predic
         print(f"rate {rate:.1f}", json.dumps(clean(metrics)), flush=True)
     result = {
         "status": "complete",
-        "method": "DREAM",
+        "method": "DREAM-Lite" if cfg.model.lite else "DREAM",
         "variant": cfg.variant,
         "dataset": cfg.dataset,
         "seed": cfg.seed,

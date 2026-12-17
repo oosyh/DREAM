@@ -20,14 +20,7 @@ class ModelConfig:
     vision_rms: tuple | None = None
     auxiliary_weight: float = 0.2
     intensity_weight: float = 0.5
-    # Defaults are the final model. The separate ablation experiment overrides these.
-    use_lifting: bool = True
-    use_q_prior: bool = True
-    use_regional_rank: bool = True
-    use_assignment: bool = True
-    paired_regions: bool = True
-    local_enabled: bool = True
-    use_local_compatibility: bool = True
+    lite: bool = False
 
 
 @dataclass(frozen=True)
@@ -62,13 +55,16 @@ class RunConfig:
     training: TrainingConfig = field(default_factory=TrainingConfig)
     test_samples: int = 686
     test_rates: tuple = tuple(i / 10 for i in range(10))
-    variant: str = "main"
+
+    @property
+    def variant(self):
+        return "lite" if self.model.lite else "main"
 
     def to_dict(self):
-        return asdict(self)
+        return {**asdict(self), "variant": self.variant}
 
 
-def load_config(path, seed=None):
+def load_config(path, *, lite=None):
     """Resolve one dataset JSON; unknown keys fail instead of being silently ignored."""
     path = Path(path).resolve()
     raw = json.loads(path.read_text(encoding="utf-8"))
@@ -90,8 +86,8 @@ def load_config(path, seed=None):
         training=TrainingConfig(**raw.get("training", {})),
         test_rates=tuple(raw.get("test_rates", RunConfig().test_rates)),
     )
-    if seed is not None:
-        cfg = replace(cfg, seed=seed)
+    if lite is not None:
+        cfg = replace(cfg, model=replace(cfg.model, lite=lite))
     return validate_config(cfg)
 
 
@@ -101,6 +97,8 @@ def validate_config(cfg):
     if not isinstance(cfg.seed, int) or not 0 <= cfg.seed < 2**32:
         raise ValueError("seed must be a nonnegative 32-bit integer")
     m, d, t = cfg.model, cfg.data, cfg.training
+    if not isinstance(m.lite, bool):
+        raise ValueError("model.lite must be a boolean")
     if m.hidden_dim <= 0 or m.hidden_dim % 4 or m.levels < 1 or min(m.audio_dim, m.vision_dim) < 1:
         raise ValueError("Invalid model dimensions")
     if m.vision_rms is not None and (

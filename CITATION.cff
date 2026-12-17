@@ -6,12 +6,12 @@ version: 1.0.0
 authors:
   - family-names: Shi
     given-names: Yuhao
-  - family-names: Zhao
-    given-names: Shengjie
   - family-names: Zhong
     given-names: Hang
   - family-names: Wang
     given-names: Yu
+  - family-names: Zhao
+    given-names: Shengjie
 repository-code: https://github.com/oosyh/DREAM
 url: https://oosyh.github.io/DREAM/
 license: MIT
@@ -21,12 +21,12 @@ preferred-citation:
   authors:
     - family-names: Shi
       given-names: Yuhao
-    - family-names: Zhao
-      given-names: Shengjie
     - family-names: Zhong
       given-names: Hang
     - family-names: Wang
       given-names: Yu
+    - family-names: Zhao
+      given-names: Shengjie
   collection-title: "The Fifteenth International Conference on Learning Representations"
   year: 2027
   url: https://openreview.net/forum?id=xxeuDaxOaS

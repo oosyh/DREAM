@@ -40,7 +40,7 @@ def fetch(record, directory, verify_only=False):
         import gdown
     except ImportError as error:
         raise RuntimeError(
-            "Install the optional downloader with python -m pip install gdown==5.2.0"
+            "Install the downloader with python -m pip install gdown==5.2.0"
         ) from error
 
     directory.mkdir(parents=True, exist_ok=True)

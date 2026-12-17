@@ -31,10 +31,6 @@ def polarity_risk(logit, y, positive_at_zero=True, neutral_weight=1.0):
     return loss
 
 
-def pool_mask(x, v):
-    return (x * v[..., None]).sum(1) / v.sum(1)[:, None].clamp_min(1)
-
-
 class ContentPool(nn.Module):
     def __init__(self, d):
         super().__init__()
@@ -46,6 +42,26 @@ class ContentPool(nn.Module):
 
     def forward(self, x, v):
         return (x * self.weights(x, v)[..., None]).sum(1)
+
+
+class TemporalConv(nn.Module):
+    """DREAM-Lite audio or vision context with four residual, dilated filters."""
+
+    def __init__(self, d):
+        super().__init__()
+        dilations = (1, 2, 4, 8)
+        self.depthwise = nn.ModuleList(
+            [nn.Conv1d(d, d, 5, padding=2 * r, dilation=r, groups=d) for r in dilations]
+        )
+        self.pointwise = nn.ModuleList([nn.Linear(d, d) for _ in dilations])
+        self.norm = nn.LayerNorm(d)
+
+    def forward(self, x, valid):
+        mask = valid[..., None].to(x.dtype)
+        for dw, pw in zip(self.depthwise, self.pointwise):
+            context = dw(x.transpose(1, 2)).transpose(1, 2)
+            x = x + pw(F.gelu(context)) * mask
+        return self.norm(x)
 
 
 class Encoder(nn.Module):
@@ -71,6 +87,11 @@ class Encoder(nn.Module):
             ]
         )
         self.norm = nn.ModuleList([nn.LayerNorm(d) for _ in range(2)])
+        if config.lite:
+            # Match the shared layers' initialization across both variants.
+            del self.temporal, self.norm
+            with torch.random.fork_rng(devices=[]):
+                self.context = nn.ModuleList([TemporalConv(d) for _ in range(2)])
         if config.vision_rms is not None:
             self.register_buffer(
                 "vision_feature_rms", torch.tensor(config.vision_rms, dtype=torch.float32)
@@ -93,20 +114,22 @@ class Encoder(nn.Module):
         assert x.shape[:2] == v.shape
         h = self.av_project[i - 1](x)
         ref = self.av_project[i - 1](torch.zeros_like(x))
-        # Separate local observations before a bidirectional recurrent model
-        # distributes a short fragment's effect across the whole sequence.
+        # Separate local observations before temporal aggregation.
         return (h - ref) * v[..., None], v
 
     def temporal_pair(self, state, observed, v, i):
-        b, t, d = state.shape
-        lengths = ((torch.arange(t, device=state.device)[None] + 1) * v).amax(1).clamp_min(1)
+        b, t, _ = state.shape
         joined = torch.cat((state, observed, torch.zeros_like(observed)), 0)
-        packed = pack_padded_sequence(
-            joined, lengths.repeat(3).cpu(), batch_first=True, enforce_sorted=False
-        )
-        packed, _ = self.temporal[i](packed)
-        z, _ = pad_packed_sequence(packed, batch_first=True, total_length=t)
-        z = self.norm[i](z)
+        if hasattr(self, "context"):
+            z = self.context[i](joined, v.repeat(3, 1))
+        else:
+            lengths = ((torch.arange(t, device=state.device)[None] + 1) * v).amax(1).clamp_min(1)
+            packed = pack_padded_sequence(
+                joined, lengths.repeat(3).cpu(), batch_first=True, enforce_sorted=False
+            )
+            packed, _ = self.temporal[i](packed)
+            z, _ = pad_packed_sequence(packed, batch_first=True, total_length=t)
+            z = self.norm[i](z)
         return (z[:b] - z[2 * b :]) * v[..., None], (z[b : 2 * b] - z[2 * b :]) * v[..., None]
 
     def forward(self, b):
@@ -119,8 +142,6 @@ class MultiscaleSplit(nn.Module):
     Positive symmetric stencils use original padding only. Routes are soft
     task-benefit estimators, not entropy, noise labels, or fixed cardinality.
     """
-
-    use_lifting = True
 
     def __init__(self, d=128, levels=3):
         super().__init__()
@@ -157,11 +178,8 @@ class MultiscaleSplit(nn.Module):
             # A contextual embedding may distribute a key word's effect over
             # many positions. Semantic lifting can move such a response into
             # the detail stream even when it is temporally smooth.
-            low = (
-                (average + self.lifting[s](torch.cat((a, average, a - average), -1))) * v[..., None]
-                if self.use_lifting
-                else average * v[..., None]
-            )
+            lift = self.lifting[s](torch.cat((a, average, a - average), -1))
+            low = (average + lift) * v[..., None]
             d = (a - low) * v[..., None]
             q = self.route[s](torch.cat((h, low, d), -1)).sigmoid() * v[..., None]
             events.append(q * d)
@@ -221,20 +239,9 @@ class ConditionalFusion(nn.Module):
                 [nn.Sequential(nn.LayerNorm(d), mlp(d, 64, 1)) for _ in range(3)]
             )
 
-    def polarity_unimodal(self, i, x, freeze=False):
-        if i > 0:
-            head = self.av_marginal[i - 1]
-            return F.linear(x, head.weight.detach() if freeze else head.weight).squeeze(-1)
-        if not freeze:
-            return self.text_head(x).squeeze(-1)
-        norm = self.text_head[0]
-        first = self.text_head[1][0]
-        last = self.text_head[1][2]
-        x = F.layer_norm(
-            x, norm.normalized_shape, norm.weight.detach(), norm.bias.detach(), norm.eps
-        )
-        x = F.gelu(F.linear(x, first.weight.detach(), first.bias.detach()))
-        return F.linear(x, last.weight.detach(), last.bias.detach()).squeeze(-1)
+    def polarity_unimodal(self, i, x):
+        head = self.text_head if i == 0 else self.av_marginal[i - 1]
+        return head(x).squeeze(-1)
 
     def latent_potential(self, z):
         pred = sum(self.polarity_unimodal(i, z[:, i]) for i in range(3))
@@ -259,14 +266,9 @@ class ConditionalFusion(nn.Module):
         )
         return base + local
 
-    def unimodal(self, i, x, freeze=False):
-        logit = self.polarity_unimodal(i, x, freeze=freeze)
-        head = self.marginal_intensity[i]
-        if freeze:
-            params = {n: p.detach() for n, p in head.named_parameters()}
-            raw = torch.func.functional_call(head, params, (x,))
-        else:
-            raw = head(x)
+    def unimodal(self, i, x):
+        logit = self.polarity_unimodal(i, x)
+        raw = self.marginal_intensity[i](x)
         intensity = F.softplus(raw.squeeze(-1))
         return intensity * torch.tanh(logit / 2)
 
@@ -317,14 +319,12 @@ class NormalizedSummaryEvidenceExchange(SummaryEvidenceExchange):
                 stack[-1] = new
         del self.null_key
 
-    def forward(self, g, e, donor_multiplier=None):
+    def forward(self, g, e):
         b = len(g)
         h = self.d // 4
         queries = [self.query[i](torch.cat((g[:, i], e[:, i]), -1)) for i in range(3)]
         keys = [self.key[i](torch.cat((g[:, i], e[:, i]), -1)) for i in range(3)]
         vals = [self.value[i](e[:, i]) for i in range(3)]
-        if donor_multiplier is not None:
-            vals = [x * donor_multiplier[i] for i, x in enumerate(vals)]
         messages = []
         weights = []
         for i in range(3):
@@ -350,10 +350,6 @@ class NormalizedSummaryEvidenceExchange(SummaryEvidenceExchange):
 class LocalEvidenceMemoryExchange(NormalizedSummaryEvidenceExchange):
     """Choose original donor summary or real local evidence, with a summary reference."""
 
-    local_enabled = True
-    use_q_prior = True
-    use_local_compatibility = True
-
     def __init__(self, d=128):
         super().__init__(d)
         with torch.random.fork_rng(devices=[]):
@@ -363,22 +359,11 @@ class LocalEvidenceMemoryExchange(NormalizedSummaryEvidenceExchange):
             self.memory_value = nn.ModuleList([nn.Linear(d, d, bias=False) for _ in range(3)])
             # Independent normally initialized local coordinates; no V_j R_j chain.
 
-    def forward(self, g, e, pieces=None, valid=None):
+    def forward(self, g, e, pieces, valid):
         base = super().forward(g, e)
         B = len(g)
         heads = 4
         width = self.d // heads
-        if pieces is None or not self.local_enabled:
-            zero = torch.zeros_like(base["messages"])
-            return dict(
-                **base,
-                summary_messages=base["messages"],
-                local_messages=zero,
-                local_selected_messages=zero,
-                reference_selected_messages=base["messages"],
-                local_weights=[[] for _ in range(3)],
-                reference_weights=torch.ones(B, 3, heads, 2, device=g.device, dtype=g.dtype),
-            )
         values = []
         keys = []
         log_priors = []
@@ -404,17 +389,11 @@ class LocalEvidenceMemoryExchange(NormalizedSummaryEvidenceExchange):
                     eps=torch.finfo(kk.dtype).eps,
                 )
             )
-            support = (
-                v[:, None, :].expand_as(routes) & (routes > 0)
-                if self.use_q_prior
-                else v[:, None, :].expand_as(routes)
-            )
+            support = v[:, None, :].expand_as(routes) & (routes > 0)
             count = (S * v.sum(1)).clamp_min(1).to(routes.dtype)
             # Clamping before log avoids log(0) backward NaNs; masked zero-q atoms have no mass.
             prior = (
                 routes.clamp_min(torch.finfo(routes.dtype).tiny).log() - count.log()[:, None, None]
-                if self.use_q_prior
-                else torch.zeros_like(routes) - count.log()[:, None, None]
             )
             log_priors.append(prior.masked_fill(~support, float("-inf")).reshape(B, -1))
             summary_values.append(self.value[j](e[:, j]).reshape(B, heads, width))
@@ -431,9 +410,8 @@ class LocalEvidenceMemoryExchange(NormalizedSummaryEvidenceExchange):
             weights_i = []
             refs_i = []
             for slot, j in enumerate(j for j in range(3) if j != i):
-                score = (query[:, :, None] * keys[j]).sum(-1) * (
-                    math.sqrt(width) if self.use_local_compatibility else 0.0
-                ) + log_priors[j][:, None]
+                similarity = (query[:, :, None] * keys[j]).sum(-1)
+                score = similarity * math.sqrt(width) + log_priors[j][:, None]
                 logits = torch.cat(
                     (torch.zeros(B, heads, 1, device=g.device, dtype=g.dtype), score), -1
                 )
@@ -542,17 +520,12 @@ class DREAM(nn.Module):
         self.levels = self.config.levels
         self.student = Encoder(d, self.config, vocab_size=vocab_size)
         self.split = nn.ModuleList([MultiscaleSplit(d, self.levels) for _ in range(3)])
-        for split in self.split:
-            split.use_lifting = self.config.use_lifting
         self.global_pool = nn.ModuleList([ContentPool(d) for _ in range(2)])
         _InitializationOrder(d, self.levels)
         self.fusion = ConditionalFusion(d)
         self.register_buffer("training_steps", torch.tensor(0, dtype=torch.long))
         with torch.random.fork_rng(devices=[]):
             self.exchange = LocalEvidenceMemoryExchange(d)
-        self.exchange.local_enabled = self.config.local_enabled
-        self.exchange.use_q_prior = self.config.use_q_prior
-        self.exchange.use_local_compatibility = self.config.use_local_compatibility
         del self.fusion.gate
         del self.fusion.gap_strength
         del self.fusion.uncertainty_strength
@@ -582,10 +555,10 @@ class DREAM(nn.Module):
             e.append(zs - gs)
         return pieces, torch.stack(g, 1), torch.stack(e, 1)
 
-    def infer_encoded(self, enc, compensate=True):
+    def infer_encoded(self, enc):
         pieces, g, e = self.decompose(enc)
-        ex = self.exchange(g, e, pieces, enc["valid"]) if compensate else None
-        c = ex["messages"] if ex is not None else torch.zeros_like(e)
+        ex = self.exchange(g, e, pieces, enc["valid"])
+        c = ex["messages"]
         pred, logit, intensity = self.fusion.factors(g, e + c)
         visible = self.fusion.read(g, e)
         return dict(
@@ -643,8 +616,6 @@ class DREAM(nn.Module):
         regions_a, regions_b, paired, count_a, count_b = matched_deletion_regions(
             b[name + "_m"], valid, recipient, width
         )
-        if not self.config.paired_regions:
-            paired = torch.zeros_like(paired)
         regions = [regions_a, regions_b]
         active = count_a > 0
         views = []
@@ -703,10 +674,6 @@ class DREAM(nn.Module):
         route_loss, stats = matched_regional_risk(
             observed_piece["routes"][scale], score_regions, damage, paired, active
         )
-        if not self.config.use_assignment:
-            assignment_loss = assignment_loss * 0
-        if not self.config.use_regional_rank:
-            route_loss = route_loss * 0
         auxiliary = (route_loss + receiver_loss + assignment_loss) / 7
         direction = self.polarity_risk(out["polarity_logit"], y).mean()
         magnitude = F.mse_loss(out["intensity"], y.abs())

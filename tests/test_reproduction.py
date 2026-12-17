@@ -18,10 +18,10 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.summarize import aggregate
+from src.cli import default_checkpoint, main, parser, resolve_config
 from src.config import load_config
 from src.data import Observations
-from src.engine import calibration, select_checkpoint, save_best
+from src.engine import calibration, load_release, select_checkpoint, save_best
 from src.metrics import sentiment_scores
 from src.model import DREAM, matched_deletion_regions
 from src.schedule import PaperSchedule
@@ -72,6 +72,7 @@ class ReproductionTests(unittest.TestCase):
         self.assertEqual(ch["Mult_acc_5"], 1)
         self.assertEqual(calibration("mosei"), 0.05)
         self.assertEqual(calibration("mosi"), 0)
+        self.assertEqual(calibration("mosei", "lite"), 0)
 
     def test_data_and_masks(self):
         for key in ("mosi", "mosei", "ch_sims"):
@@ -150,33 +151,73 @@ class ReproductionTests(unittest.TestCase):
             select_checkpoint(history, load_config(ROOT / "configs/ch_sims.json"))["epoch"], 3
         )
 
-    def test_aggregate(self):
-        from src.metrics import ENGLISH_KEYS
+    def test_default_paths_and_variants(self):
+        args = parser()
+        for key in ("mosi", "mosei", "ch_sims"):
+            cfg = resolve_config(args.parse_args(["--dataset", key]))
+            lite = resolve_config(args.parse_args(["--dataset", key, "--model", "lite"]))
+            self.assertFalse(cfg.model.lite)
+            self.assertEqual(lite.variant, "lite")
+            self.assertEqual(cfg.model, replace(lite.model, lite=False))
+            self.assertEqual(default_checkpoint(lite, ROOT), ROOT / "train/best.safetensors")
+            manifest = json.loads((ROOT / "checkpoints.json").read_text(encoding="utf-8"))
+            self.assertEqual(default_checkpoint(cfg, ROOT).name, manifest[key]["filename"])
 
-        runs = []
-        for seed in [1113, 1111, 1112]:
-            v = (seed - 1110) / 10
-            metric = dict.fromkeys(ENGLISH_KEYS, v)
-            runs.append(
-                dict(
-                    dataset="mosi",
-                    variant="main",
-                    method="DREAM",
-                    seed=seed,
-                    status="complete",
-                    offset=0.0,
-                    test_mean=metric,
-                    by_rate=[{"rate": i / 10, "n": 686, "metrics": metric} for i in range(10)],
-                )
+    def test_lite_training_command(self):
+        from safetensors.torch import load_file
+
+        with (
+            TemporaryDirectory() as tmp,
+            redirect_stdout(io.StringIO()),
+            patch(
+                "src.model.BertModel.from_pretrained",
+                side_effect=lambda *args, **kwargs: TinyEncoder(),
+            ),
+        ):
+            root = Path(tmp)
+            fixture = root / "features.pkl"
+            fixture.write_bytes(
+                pickle.dumps({k: samples(self.cfg) for k in ("train", "valid", "test")})
             )
-        result = aggregate(runs)
-        self.assertAlmostEqual(result["overall"]["MAE"]["sd"], 0.1)
-        self.assertAlmostEqual(result["overall"]["MAE"]["mean"], 0.2)
-        with self.assertRaises(ValueError):
-            aggregate([runs[0]] * 3)
-        runs[0]["by_rate"].pop()
-        with self.assertRaises(ValueError):
-            aggregate(runs)
+            config = root / "small.json"
+            config.write_text(
+                json.dumps(
+                    {
+                        "model": {"hidden_dim": 16},
+                        "training": {"epochs": 3, "batch_size": 3, "threads": 1},
+                        "test_samples": 6,
+                        "test_rates": [0.0, 0.5, 0.9],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            run = root / "lite"
+            main(
+                [
+                    "--config",
+                    str(config),
+                    "--model",
+                    "lite",
+                    "--phase",
+                    "train",
+                    "--device",
+                    "cpu",
+                    "--data-path",
+                    str(fixture),
+                    "--run-dir",
+                    str(run),
+                ]
+            )
+            report = json.loads((run / "test/summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["method"], "DREAM-Lite")
+            self.assertEqual(report["variant"], "lite")
+            self.assertEqual([r["rate"] for r in report["by_rate"]], [0.0, 0.5, 0.9])
+            checkpoint = run / "best.safetensors"
+            weights = load_file(str(checkpoint))
+            self.assertIn("student.context.0.depthwise.0.weight", weights)
+            self.assertFalse(any(key.startswith("student.temporal.") for key in weights))
+            with self.assertRaisesRegex(ValueError, "variant mismatch"):
+                load_release(self.cfg, checkpoint, "cpu")
 
     def test_full_run_and_resume(self):
         """Exercise the actual optimizer, masks and checkpoint selection with a small encoder."""

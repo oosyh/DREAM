@@ -1,6 +1,7 @@
 """Compare a complete representative run to its archived, rate-specific paper scores."""
 
-import argparse, json
+import argparse
+import json
 import math
 from pathlib import Path
 
